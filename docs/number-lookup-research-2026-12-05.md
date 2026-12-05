@@ -42,7 +42,7 @@ No public arbitrary-number endpoint, current per-lookup price, Canadian match ra
 
 | Source | Appropriate role | Interface treatment |
 | --- | --- | --- |
-| [YellowPages.ca](https://yellowpages.ca/search/reverse.html) | Canadian business-directory search | External business lookup; not a spam verdict |
+| [YellowPages.ca](https://www.yellowpages.ca/search/reverse.html) | Canadian business-directory search | External business lookup; not a spam verdict |
 | [Canada411](https://www.canada411.ca/search/reverse.html) | Canadian people and reverse-phone directory | External residential-directory lookup; a missing listing proves nothing about risk |
 | [Whitepages](https://www.whitepages.com/) | US-oriented directory and reverse-phone search | External lookup for applicable US numbers; not the default Canadian directory |
 | [Truecaller](https://www.truecaller.com/reverse-phone-number-lookup) | Consumer identity and community spam lookup | External search unless a separate authorized integration is established |

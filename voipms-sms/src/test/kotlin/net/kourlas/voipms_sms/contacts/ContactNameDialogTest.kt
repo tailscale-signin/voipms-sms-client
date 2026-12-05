@@ -2,6 +2,7 @@ package net.kourlas.voipms_sms.contacts
 
 import android.app.Application
 import android.os.Bundle
+import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
@@ -16,6 +17,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
@@ -75,6 +77,30 @@ class ContactNameDialogTest {
         assertTrue(dialog.isShowing)
         controller.pause().stop().destroy()
         assertFalse(dialog.isShowing)
+    }
+
+    @Test fun contactDetailsPauseWithTheHostResumeOnceAndStopAfterDismissal() {
+        val controller = Robolectric.buildActivity(CardActivity::class.java).setup()
+        val activity = controller.get()
+        val main = shadowOf(Looper.getMainLooper())
+        try {
+            val dialog = requireNotNull(ContactNameDialog.show(activity, "12345") {})
+            val details = requireNotNull(dialog.findViewById<TextView>(R.id.contact_details_results))
+            main.idle()
+            controller.pause().stop()
+            details.text = "Stopped host"
+            main.idleFor(Duration.ofSeconds(31))
+            assertEquals("Stopped host", details.text.toString())
+
+            controller.restart().start().resume()
+            main.idle()
+            assertEquals(activity.getString(R.string.contact_details_short_number), details.text.toString())
+
+            dialog.dismiss()
+            details.text = "Closed card"
+            main.idleFor(Duration.ofSeconds(31))
+            assertEquals("Closed card", details.text.toString())
+        } finally { controller.pause().stop().destroy() }
     }
 
     private fun textLabels(view: View): List<String> = buildList {

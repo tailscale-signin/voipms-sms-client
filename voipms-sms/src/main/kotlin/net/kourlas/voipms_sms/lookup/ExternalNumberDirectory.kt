@@ -14,7 +14,7 @@ import net.kourlas.voipms_sms.R
 /** Public search pages. Opening one never requests or imports directory data in the app. */
 internal enum class ExternalNumberDirectory(@param:StringRes val title: Int, val url: String) {
     TRUECALLER(R.string.number_directory_truecaller, "https://www.truecaller.com/reverse-phone-number-lookup"),
-    YELLOW_PAGES(R.string.number_directory_yellow_pages, "https://yellowpages.ca/search/reverse.html"),
+    YELLOW_PAGES(R.string.number_directory_yellow_pages, "https://www.yellowpages.ca/search/reverse.html"),
     CANADA411(R.string.number_directory_canada411, "https://www.canada411.ca/search/reverse.html"),
     WHITEPAGES(R.string.number_directory_whitepages, "https://www.whitepages.com/");
 
@@ -44,8 +44,12 @@ internal enum class ExternalNumberDirectory(@param:StringRes val title: Int, val
                 return false
             }
             return try {
+                // North American directory forms ask for ten national digits.
+                val clipboardNumber = if (source != TRUECALLER && number.startsWith("+1") && number.length == 12) {
+                    number.drop(2)
+                } else number
                 val clip = ClipData.newPlainText(
-                    activity.getString(R.string.conversation_contact_clipboard_description), number
+                    activity.getString(R.string.conversation_contact_clipboard_description), clipboardNumber
                 )
                 clip.description.extras = PersistableBundle().apply {
                     putBoolean("android.content.extra.IS_SENSITIVE", true)

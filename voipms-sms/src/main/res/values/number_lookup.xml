@@ -5,13 +5,11 @@
     <string name="lookup_action">Look up number online</string>
     <string name="lookup_consent">Search Wikidata’s public listings for %1$s. Only this number is sent. A directory entry can be out of date and does not verify who sent the message.</string>
     <string name="lookup_directory">Search Wikidata</string>
-    <string name="lookup_truecaller">Truecaller website</string>
     <string name="lookup_no_browser">No browser is available to open the website.</string>
     <string name="lookup_number_title">Online lookup · %1$s</string>
     <string name="lookup_reports">Check US spam reports</string>
     <string name="lookup_reports_consent">Send %1$s to ShadyCall to check public US complaint records and community reports. Coverage outside the US is limited.</string>
     <string name="lookup_reports_attribution">Reports from ShadyCall</string>
-    <string name="lookup_truecaller_consent">Copy %1$s and open Truecaller’s search page in your browser. Paste the number there to search. Truecaller may require sign-in.</string>
     <string name="lookup_copy_open">Copy and open</string>
     <string name="lookup_origin">Look up prefix origin</string>
     <string name="lookup_origin_consent">Look up the numbering area for %1$s. Only the area code and exchange (the first six national digits) are sent to Local Calling Guide. The result describes the original assignment. A sender can be anywhere.</string>

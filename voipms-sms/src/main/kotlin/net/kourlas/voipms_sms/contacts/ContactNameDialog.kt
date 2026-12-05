@@ -18,12 +18,12 @@ import androidx.appcompat.widget.AppCompatTextView
 import androidx.core.view.ViewCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.DefaultLifecycleObserver
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -161,29 +161,39 @@ internal object ContactNameDialog {
             useName.visibility = if (suggestion == null) View.GONE else View.VISIBLE
             if (suggestion != null) useName.text = activity.getString(R.string.contact_details_use_listed_name, suggestion)
         }
-        val observation = activity.lifecycleScope.launch {
-            activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch { OnlineNumberLookup.updates.collect { renderLookup() } }
-                launch {
-                    ReportedNumbers.revision.collect {
-                        val reported = withContext(Dispatchers.IO) { canonical != null && canonical in ReportedNumbers.snapshot(host) }
-                        reports.text = activity.getString(R.string.contact_details_fcc_report)
-                        reports.visibility = if (reported) View.VISIBLE else View.GONE
-                    }
-                }
-                // Expire displayed session results without performing background number lookups.
-                launch { while (true) { delay(30_000L); renderLookup() } }
-            }
-        }
+        var observation: Job? = null
         val lifecycle = object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) {
+                if (observation != null || !dialog.isShowing) return
+                val job = owner.lifecycleScope.launch(start = CoroutineStart.LAZY) {
+                    launch { OnlineNumberLookup.updates.collect { renderLookup() } }
+                    launch {
+                        ReportedNumbers.revision.collect {
+                            val reported = withContext(Dispatchers.IO) { canonical != null && canonical in ReportedNumbers.snapshot(host) }
+                            reports.text = activity.getString(R.string.contact_details_fcc_report)
+                            reports.visibility = if (reported) View.VISIBLE else View.GONE
+                        }
+                    }
+                    // Expire displayed session results without performing background number lookups.
+                    launch { while (true) { delay(30_000L); renderLookup() } }
+                }
+                // Register before a StateFlow replay can dismiss the card after an account change.
+                observation = job
+                job.start()
+            }
+            override fun onStop(owner: LifecycleOwner) {
+                observation?.cancel()
+                observation = null
+            }
             override fun onDestroy(owner: LifecycleOwner) { dialog.dismiss() }
         }
-        activity.lifecycle.addObserver(lifecycle)
         dialog.setOnDismissListener {
             load.cancel()
-            observation.cancel()
+            observation?.cancel()
+            observation = null
             activity.lifecycle.removeObserver(lifecycle)
         }
+        activity.lifecycle.addObserver(lifecycle)
         ok.setOnClickListener {
             if (saving) return@setOnClickListener
             val name = field.text.toString().trim()

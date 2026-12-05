@@ -53,22 +53,31 @@ class ExternalNumberDirectoryTest {
         }
     }
 
-    @Test fun copiesOnlyCanonicalNumberAndOpensAnExternalLandingPageWithoutSendingIt() {
+    @Test fun copiesTheSelectedNumberInTheDirectoryFormatWithoutSendingItToTheLandingPage() {
         val controller = Robolectric.buildActivity(DirectoryActivity::class.java).setup()
         val activity = controller.get()
         try {
-            assertTrue(ExternalNumberDirectory.open(activity, "+1 (416) 555-0199", ExternalNumberDirectory.CANADA411))
-            val clip = activity.getSystemService(ClipboardManager::class.java).primaryClip!!
-            assertEquals(1, clip.itemCount)
-            assertEquals("+14165550199", clip.getItemAt(0).text.toString())
-            assertTrue(clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true)
-            val intent = shadowOf(activity).nextStartedActivity
-            assertEquals(Intent.ACTION_VIEW, intent.action)
-            assertTrue(intent.hasCategory(Intent.CATEGORY_BROWSABLE))
-            assertEquals("https://www.canada411.ca/search/reverse.html", intent.dataString)
-            assertNull(intent.data?.query)
-            assertNull(intent.extras)
-            assertNull(intent.clipData)
+            val cases = listOf(
+                Triple(ExternalNumberDirectory.CANADA411, "+1 (416) 555-0199", "4165550199"),
+                Triple(ExternalNumberDirectory.YELLOW_PAGES, "4165550199", "4165550199"),
+                Triple(ExternalNumberDirectory.WHITEPAGES, "+1 (202) 555-0123", "2025550123"),
+                Triple(ExternalNumberDirectory.TRUECALLER, "+1 (416) 555-0199", "+14165550199"),
+                Triple(ExternalNumberDirectory.TRUECALLER, "+44 20 7946 0958", "+442079460958")
+            )
+            for ((source, raw, expected) in cases) {
+                assertTrue(ExternalNumberDirectory.open(activity, raw, source))
+                val clip = activity.getSystemService(ClipboardManager::class.java).primaryClip!!
+                assertEquals(1, clip.itemCount)
+                assertEquals(expected, clip.getItemAt(0).text.toString())
+                assertTrue(clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true)
+                val intent = shadowOf(activity).nextStartedActivity
+                assertEquals(Intent.ACTION_VIEW, intent.action)
+                assertTrue(intent.hasCategory(Intent.CATEGORY_BROWSABLE))
+                assertEquals(source.url, intent.dataString)
+                assertNull(intent.data?.query)
+                assertNull(intent.extras)
+                assertNull(intent.clipData)
+            }
         } finally { controller.pause().stop().destroy() }
     }
 
