@@ -2,8 +2,16 @@ package net.kourlas.voipms_sms.lookup
 
 import android.app.Application
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -190,6 +198,115 @@ class CallerSourcesTest {
         assertEquals("Listing 2", lookup(LookupCredentials(mapOf(AccountField.KEY to "replacement"))))
     }
 
+    @Test fun unsupportedCoverageAndRejectedRequestsRemainDistinctFromNoMatch() = runBlocking {
+        val queried = mutableSetOf<CallerSource>()
+        val engine = CallerIdEngine { source, _, _, _ ->
+            synchronized(queried) { queried += source }
+            when (source) {
+                CallerSource.TELNYX_IDENTITY -> throw LookupHttpError(422)
+                CallerSource.WIKIDATA -> throw LookupHttpError(400)
+                else -> emptyList()
+            }
+        }
+        val results = engine.search(ca,
+            listOf(CallerSource.TWILIO, CallerSource.TELNYX_IDENTITY, CallerSource.WIKIDATA, CallerSource.CANADA),
+            mapOf(LookupAccount.TELNYX to credentials), Locale.CANADA).associateBy { it.source }
+        assertEquals(LookupStatus.UNSUPPORTED, results.getValue(CallerSource.TWILIO).status)
+        assertFalse(CallerSource.TWILIO in queried)
+        assertEquals(LookupStatus.REJECTED, results.getValue(CallerSource.TELNYX_IDENTITY).status)
+        assertEquals(LookupStatus.REJECTED, results.getValue(CallerSource.WIKIDATA).status)
+        assertEquals(LookupStatus.EMPTY, results.getValue(CallerSource.CANADA).status)
+    }
+
+    @Test fun cancellingOneSubscriberKeepsTheSharedLookupForTheOther() = runBlocking {
+        withTimeout(5000) {
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val calls = AtomicInteger()
+            val engine = CallerIdEngine { _, _, _, _ ->
+                calls.incrementAndGet()
+                started.complete(Unit)
+                release.await()
+                listOf(CallerFact(FactKind.NAME, "Example"))
+            }
+            suspend fun lookup() = engine.search(us, listOf(CallerSource.TRESTLE),
+                mapOf(LookupAccount.TRESTLE to credentials), Locale.US).single()
+            val first = async { lookup() }
+            started.await()
+            val second = async(start = CoroutineStart.UNDISPATCHED) { lookup() }
+            yield() // Let the second caller attach while the provider is still waiting.
+            first.cancelAndJoin()
+            release.complete(Unit)
+            assertEquals("Example", second.await().facts.single().value)
+            assertEquals(1, calls.get())
+        }
+    }
+
+    @Test fun cancellingTheLastSubscriberStopsTheProviderAndAllowsRetry() = runBlocking {
+        withTimeout(5000) {
+            val started = CompletableDeferred<Unit>()
+            val stopped = CompletableDeferred<Unit>()
+            val calls = AtomicInteger()
+            val engine = CallerIdEngine { _, _, _, _ ->
+                if (calls.incrementAndGet() == 1) {
+                    try { started.complete(Unit); awaitCancellation() }
+                    finally { stopped.complete(Unit) }
+                }
+                listOf(CallerFact(FactKind.NAME, "Retry"))
+            }
+            suspend fun lookup() = engine.search(us, listOf(CallerSource.WIKIDATA), emptyMap(), Locale.US).single()
+            val first = async { lookup() }
+            started.await()
+            first.cancelAndJoin()
+            stopped.await()
+            assertEquals("Retry", lookup().facts.single().value)
+            assertEquals(2, calls.get())
+        }
+    }
+
+    @Test fun concurrentFailuresAreSharedButNotCached() = runBlocking {
+        withTimeout(5000) {
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val calls = AtomicInteger()
+            val engine = CallerIdEngine { _, _, _, _ ->
+                calls.incrementAndGet()
+                started.complete(Unit)
+                release.await()
+                throw LookupHttpError(429)
+            }
+            suspend fun lookup() = engine.search(us, listOf(CallerSource.WIKIDATA), emptyMap(), Locale.US).single()
+            val first = async { lookup() }
+            started.await()
+            val second = async(start = CoroutineStart.UNDISPATCHED) { lookup() }
+            yield()
+            release.complete(Unit)
+            assertEquals(listOf(LookupStatus.LIMITED, LookupStatus.LIMITED), awaitAll(first, second).map { it.status })
+            assertEquals(1, calls.get())
+            assertEquals(LookupStatus.LIMITED, lookup().status)
+            assertEquals(2, calls.get())
+        }
+    }
+
+    @Test fun differentNumbersSourcesLocalesAndAccountsDoNotShareRequests() = runBlocking {
+        withTimeout(5000) {
+            val release = CompletableDeferred<Unit>()
+            val calls = AtomicInteger()
+            val engine = CallerIdEngine { _, _, _, _ ->
+                if (calls.incrementAndGet() == 4) release.complete(Unit)
+                release.await()
+                listOf(CallerFact(FactKind.NAME, "Example"))
+            }
+            suspend fun lookup(number: String = us, source: CallerSource = CallerSource.TRESTLE,
+                               locale: Locale = Locale.US, key: LookupCredentials = credentials) =
+                engine.search(number, listOf(source), mapOf(requireNotNull(source.account) to key), locale)
+            awaitAll(async { lookup() }, async { lookup(number = ca) },
+                async { lookup(source = CallerSource.HIYA) }, async { lookup(locale = Locale.CANADA) },
+                async { lookup(key = LookupCredentials(AccountField.entries.associateWith { "unit-test" })) })
+            assertEquals(5, calls.get())
+        }
+    }
+
     @Test fun conflictingNamesAreNeverPromotedToTheInboxAndCarriersDoNotVoteOnIdentity() {
         fun row(s: CallerSource, k: FactKind, value: String) =
             SourceResult(s, listOf(CallerFact(k,value)), LookupStatus.FOUND, 1)
@@ -203,5 +320,18 @@ class CallerSourcesTest {
         assertTrue(conflict.conflictingNames)
         assertNull(conflict.fact)
         assertNull(summarizeCaller(listOf(row(CallerSource.DEVICE, FactKind.AREA,"Toronto"))).fact)
+    }
+
+    @Test fun unsuccessfulResultsCannotSupplyNamesReportsOrConflicts() {
+        val found = SourceResult(CallerSource.WIKIDATA,
+            listOf(CallerFact(FactKind.NAME, "Example")), LookupStatus.FOUND, 1)
+        for (status in LookupStatus.entries.filter { it != LookupStatus.FOUND }) {
+            val unsuccessful = SourceResult(CallerSource.HIYA,
+                listOf(CallerFact(FactKind.NAME, "Other"), CallerFact(FactKind.REPORTS, "Stale report")), status, 1)
+            val summary = summarizeCaller(listOf(found, unsuccessful))
+            assertEquals("Example", summary.fact?.value)
+            assertFalse(summary.conflictingNames)
+            assertNull(summarizeCaller(listOf(unsuccessful)).fact)
+        }
     }
 }

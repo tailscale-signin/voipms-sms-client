@@ -198,6 +198,9 @@ internal object ProviderLookup {
                 put(FactKind.NAME, data.text("name"))
                 metadata(data.text("carrier"), data.text("line_type"), data.text("region") ?: data.text("country"))
                 score(data.opt("fraud_score"))
+                // IPQS documents spammer separately from fraud_score, recent_abuse and VOIP.
+                // Only an explicit spam flag becomes a reported-sender warning in the inbox.
+                if (data.opt("spammer") == true) put(FactKind.REPORTS, "Recent spam reports")
             }
             CallerSource.CALLCONTROL -> {
                 val flagged = data.getBoolean("IsSpam")

@@ -14,7 +14,7 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import androidx.core.view.isNotEmpty
-import androidx.fragment.app.FragmentActivity
+import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
@@ -42,7 +42,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-internal class HomeCallFeed(private val activity: FragmentActivity, private val container: FrameLayout) {
+internal class HomeCallFeed(private val activity: AppCompatActivity, private val container: FrameLayout) {
     private var job: Job? = null
     private val avatars = android.util.LruCache<String, android.graphics.Bitmap>(32)
     private val date = DateFormat.getDateInstance(DateFormat.FULL)

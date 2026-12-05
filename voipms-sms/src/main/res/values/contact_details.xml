@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="contact_details_origin" type="id" />
+    <item name="contact_details_reports" type="id" />
+    <item name="contact_details_results" type="id" />
+    <item name="contact_details_check" type="id" />
+    <item name="contact_details_use_name" type="id" />
+    <string name="contact_details_title">Contact and number info</string>
+    <string name="contact_details_name_note">Save a name for this number in this app. Online listings are suggestions; you choose the name to save.</string>
+    <string name="contact_details_save">Save name</string>
+    <string name="contact_details_saved">Contact name saved</string>
+    <string name="contact_details_close">Close</string>
+    <string name="contact_details_loading">Reading number details…</string>
+    <string name="contact_details_origin_unknown">Numbering area unavailable</string>
+    <string name="contact_details_online">Online number details</string>
+    <string name="contact_details_not_checked">No current online results. Check a source below to look for a listed name, business, carrier or spam reports.</string>
+    <string name="contact_details_short_number">Online directories need a complete phone number. You can still save a name for this sender.</string>
+    <string name="contact_details_check">Check online details</string>
+    <string name="contact_details_lookup_note">Choose which sources receive this number. Lookup accounts may charge per request. SMS contents are never sent for these lookups.</string>
+    <string name="contact_details_use_name">Use listed name</string>
+    <string name="contact_details_use_listed_name">Use listed name: %1$s</string>
+    <string name="contact_details_fcc_report">This number appears in the downloaded FCC complaint data. Reports may concern spoofed numbers; they do not verify who sent this message.</string>
+</resources>

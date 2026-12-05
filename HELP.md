@@ -25,7 +25,7 @@ You can hide messages from the conversations view, block the retrieval of messag
 
 ## Save a name for a number
 
-Tap the number in Messages, at the top of a conversation, or in Home’s call history. Enter a name and tap **OK**. To rename it, tap the saved name in the same place. In the new-message picker, tap a number to name it or tap the rest of its row to write a message. Saved app contacts appear there even when Android Contacts permission is off. The encrypted portable backup includes saved app contacts by default.
+Tap the portrait or number in Messages, an incoming message portrait, the top of a conversation, or a number in Home’s call history to open **Contact and number info**. Enter a name and tap **Save name**. The same card shows the numbering area, recent online results and directory actions. To rename a contact, open the card again. In the new-message picker, tap a number to name it or tap the rest of its row to write a message. Saved app contacts appear there even when Android Contacts permission is off. The encrypted portable backup includes saved app contacts by default.
 
 ## Encrypted chat and Nearby
 
@@ -43,9 +43,11 @@ Carrier RCS requires a line activated with a compatible RCS provider and a compa
 
 ## Unknown numbers
 
-Open an unknown sender’s conversation, or select one conversation in Messages, then choose **Look up number online → Check multiple sources**. Pick the sources and confirm the disclosure. The caller card fills in as each source answers. Close it to stop outstanding requests. **View recent caller card** reopens the results without another request.
+Tap a sender’s portrait and choose **Check online details**, or use **Look up number online → Check multiple sources** from the conversation menu. Lookups remain available for saved contacts. Pick the sources and confirm the disclosure. The caller card fills in as each source answers. Close the lookup result card to stop its outstanding requests. **View recent caller card** reopens results without another request. Opening the contact card alone reads local information and recent results; it does not query online providers.
 
 A saved contact takes priority. The card attributes each listed name, numbering area, carrier, line type and risk signal to its source. Conflicting names stay on the card with a notice in the inbox. Carrier assignments can change when a number is ported. A listed owner or numbering area cannot establish who sent a message or where that person is now. Spam reports do not change your folder selection.
+
+When current sources agree on a listed name, **Use listed name** fills the contact-name field. Review it and press **Save name** to keep it. Online results never overwrite a contact automatically. Results distinguish no match, unsupported coverage, account access, provider rejection, rate limits and temporary failures. Concurrent identical requests share one provider lookup.
 
 ### Included directories
 
@@ -69,7 +71,7 @@ Choose **Manage lookup accounts**, enter your own provider credentials and selec
 | [SignalWire](https://signalwire.com/docs/apis/rest/phone-number-lookup/lookup-phone-number) | Caller name and carrier packages | Space name, project ID and Numbers-scoped token |
 | [Trestle](https://docs.trestleiq.com/api-reference/smart-cnam-api) | Smart CNAM listed name | API key |
 | [TrueCNAM](https://www2.truecnam.com/developers_api) | North American caller name | API key and API password |
-| [IPQualityScore](https://www.ipqualityscore.com/documentation/phone-number-validation-api/overview) | Listed name, carrier, area and provider fraud score | API key |
+| [IPQualityScore](https://www.ipqualityscore.com/documentation/phone-number-validation-api/overview) | Listed name, carrier, area, provider fraud score and explicit recent-spam reports | API key |
 | [Call Control](https://www.callcontrol.com/swagger/) | Reported call type, name from complaints and provider confidence on a 0–10 scale | Identify API key |
 | [PhoneBlock](https://github.com/haumacher/phoneblock/blob/master/phoneblock/src/main/webapp/api/phoneblock.json) | Community votes for an exact match. The service receives four hash characters. The app checks the returned bucket locally. | Personal API bearer token |
 | [Plivo](https://www.plivo.com/docs/lookup/overview) | Carrier, country and line type | Auth ID and token |
@@ -82,7 +84,11 @@ Choose **Manage lookup accounts**, enter your own provider credentials and selec
 | [Abstract API](https://www.abstractapi.com/api/phone-validation-api) | Numbering region, carrier, registered name and risk when the plan supplies them | Phone Intelligence API key |
 | [APIVerve](https://docs.apiverve.com/ref/phonenumbervalidator) | Numbering country, line type and available risk score | API key |
 
-**Truecaller website** copies the selected number and opens the official search form. You decide whether to paste and submit it. Truecaller offers Number Intelligence for businesses and its public mobile SDK verifies the app user’s own number. The website result is viewed in the browser. [Truecaller developer documentation](https://docs.truecaller.com/truecaller-sdk)
+### Search directory websites
+
+**Copy & open Truecaller** opens its official search form. Canadian numbers also offer **Yellow Pages Canada** and **Canada411**; US numbers offer **Whitepages**. Each action copies the selected number as sensitive clipboard content and opens the provider’s public page. Paste and submit the number there. Website results stay in the browser and may require sign-in or payment; they are not imported into the contact card.
+
+Truecaller’s public mobile SDK verifies the app user’s own number. Its business Number Intelligence product is a separate service, and its public documentation does not establish an embeddable caller-name API for this app. An automatic Truecaller integration needs approved access and a supported contract. [Truecaller developer documentation](https://docs.truecaller.com/truecaller-sdk) · [Research and integration notes](docs/number-lookup-research-2026-12-05.md)
 
 Two other services reviewed have access or usage constraints. tellows documents a licensed live-number partner feed. Bandwidth’s number lookup restricts certain carrier data to routing, rating, billing and network maintenance. Neither is queried by the caller card. [tellows partner API](https://www.tellows.tw/openapi/index.html) · [Bandwidth lookup guide](https://dev.bandwidth.com/docs/numbers/guides/lookupNumbers/)
 

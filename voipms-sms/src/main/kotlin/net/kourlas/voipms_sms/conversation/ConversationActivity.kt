@@ -494,7 +494,7 @@ open class ConversationActivity(val bubble: Boolean = false) :
 
     private fun updateLookupMenu(menu: Menu) {
         // Rebuilding the whole toolbar here would close any active conversation search.
-        menu.findItem(R.id.lookup_number)?.isVisible = !BuildConfig.IS_DEMO && OnlineNumberLookup.available(contact, contactName)
+        menu.findItem(R.id.lookup_number)?.isVisible = !BuildConfig.IS_DEMO && OnlineNumberLookup.available(contact)
     }
 
     /** Resolve Contacts and decode the avatar off the notification launch path. */

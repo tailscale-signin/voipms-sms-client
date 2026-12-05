@@ -2,11 +2,16 @@ package net.kourlas.voipms_sms.lookup
 
 import com.google.i18n.phonenumbers.PhoneNumberUtil
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import net.kourlas.voipms_sms.R
@@ -107,7 +112,8 @@ internal enum class FactKind(val title: Int) {
 internal data class CallerFact(val kind: FactKind, val value: String)
 internal enum class LookupStatus(val title: Int) {
     FOUND(R.string.cid_found), EMPTY(R.string.cid_empty), ACCESS(R.string.cid_access),
-    LIMITED(R.string.cid_limited), UNAVAILABLE(R.string.cid_unavailable)
+    LIMITED(R.string.cid_limited), UNSUPPORTED(R.string.cid_unsupported),
+    REJECTED(R.string.cid_rejected), UNAVAILABLE(R.string.cid_unavailable)
 }
 internal data class SourceResult(
     val source: CallerSource, val facts: List<CallerFact>, val status: LookupStatus, val time: Long
@@ -120,10 +126,13 @@ internal class CallerIdEngine(
     private val query: suspend (CallerSource, String, LookupCredentials?, Locale) -> List<CallerFact> = ::lookupCaller
 ) {
     private data class Key(val number: String, val source: CallerSource, val locale: Locale, val credentialScope: Any?)
+    private class Pending(val result: Deferred<SourceResult>, var subscribers: Int = 0)
     private val cache = object : LinkedHashMap<Key, SourceResult>(128, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Key, SourceResult>) = size > 256
     }
     private val workers = Semaphore(4)
+    private val requests = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val pending = mutableMapOf<Key, Pending>()
 
     private fun fresh(result: SourceResult, time: Long): Boolean {
         val age = time - result.time
@@ -139,49 +148,73 @@ internal class CallerIdEngine(
     ): List<SourceResult> = coroutineScope {
         require(WikidataDirectory.number(number) == number)
         val region = CallerSource.region(number)
-        val eligible = sources.distinct().filter { it.supports(number, region) }
-        eligible.map { source ->
+        sources.distinct().map { source ->
             async {
-                val result = withContext(Dispatchers.IO) {
-                    val account = source.account
-                    val secret = credentials[account]
-                    val key = Key(number, source, locale, secret?.cacheScope)
-                    if (account != null && secret == null) {
-                        return@withContext SourceResult(source, emptyList(), LookupStatus.ACCESS, now())
-                    }
-                    workers.withPermit {
-                        synchronized(this@CallerIdEngine) { cache[key]?.takeIf { fresh(it, now()) } }
-                            ?.let { return@withPermit it }
-                        val result = try {
-                            val facts = query(source, number, secret, locale)
-                            SourceResult(source, facts, if (facts.isEmpty()) LookupStatus.EMPTY else LookupStatus.FOUND, now())
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (e: Exception) {
-                            val status = when ((e as? LookupHttpError)?.status) {
-                                401, 402, 403 -> LookupStatus.ACCESS
-                                429 -> LookupStatus.LIMITED
-                                else -> LookupStatus.UNAVAILABLE
-                            }
-                            SourceResult(source, emptyList(), status, now())
-                        }
-                        if (result.status == LookupStatus.FOUND || result.status == LookupStatus.EMPTY) {
-                            synchronized(this@CallerIdEngine) { cache[key] = result }
-                        }
-                        result
-                    }
+                val account = source.account
+                val secret = credentials[account]
+                val result = when {
+                    !source.supports(number, region) -> SourceResult(source, emptyList(), LookupStatus.UNSUPPORTED, now())
+                    account != null && secret == null -> SourceResult(source, emptyList(), LookupStatus.ACCESS, now())
+                    else -> sharedResult(Key(number, source, locale, secret?.cacheScope), secret)
                 }
                 onResult(result)
                 result
             }
         }.awaitAll()
     }
+
+    private suspend fun sharedResult(key: Key, secret: LookupCredentials?): SourceResult {
+        val request = synchronized(this) {
+            cache[key]?.takeIf { fresh(it, now()) }?.let { return it }
+            pending.getOrPut(key) {
+                Pending(requests.async(start = CoroutineStart.LAZY) {
+                    workers.withPermit { queryResult(key, secret) }
+                })
+            }.also { it.subscribers++ }
+        }
+        try {
+            request.result.start()
+            return request.result.await()
+        } finally {
+            synchronized(this) {
+                request.subscribers--
+                if (request.subscribers == 0) {
+                    if (pending[key] === request) pending.remove(key)
+                    // One closed card must not cancel another card's lookup. No observers means no work.
+                    request.result.cancel()
+                }
+            }
+        }
+    }
+
+    private suspend fun queryResult(key: Key, secret: LookupCredentials?): SourceResult {
+        val result = try {
+            val facts = query(key.source, key.number, secret, key.locale)
+            currentCoroutineContext().ensureActive()
+            SourceResult(key.source, facts, if (facts.isEmpty()) LookupStatus.EMPTY else LookupStatus.FOUND, now())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            val status = when ((e as? LookupHttpError)?.status) {
+                400, 422 -> LookupStatus.REJECTED
+                401, 402, 403 -> LookupStatus.ACCESS
+                429 -> LookupStatus.LIMITED
+                else -> LookupStatus.UNAVAILABLE
+            }
+            SourceResult(key.source, emptyList(), status, now())
+        }
+        if (result.status == LookupStatus.FOUND || result.status == LookupStatus.EMPTY) {
+            synchronized(this) { cache[key] = result }
+        }
+        return result
+    }
 }
 
 internal data class CallerSummary(val fact: CallerFact?, val sources: List<CallerSource>, val conflictingNames: Boolean)
 
 internal fun summarizeCaller(results: List<SourceResult>): CallerSummary {
-    val online = results.filter { it.source != CallerSource.DEVICE }.sortedBy { it.source.ordinal }
+    val online = results.filter { it.source != CallerSource.DEVICE && it.status == LookupStatus.FOUND }
+        .sortedBy { it.source.ordinal }
     val ordered = listOf(FactKind.NAME, FactKind.REPORTS, FactKind.AREA, FactKind.CARRIER, FactKind.RANGE_HOLDER, FactKind.LINE, FactKind.RISK)
     for (kind in ordered) {
         val matches = online.flatMap { result -> result.facts.filter { it.kind == kind }.map { it to result.source } }

@@ -1661,7 +1661,7 @@ open class ConversationsActivity(val archived: Boolean = false) :
         val actionMode = actionMode ?: return
         val selected = adapter.singleOrNull { it.checked }
         actionMode.menu.findItem(R.id.lookup_number).isVisible = !BuildConfig.IS_DEMO && selected != null &&
-            OnlineNumberLookup.available(selected.message.contact, selected.contactName)
+            OnlineNumberLookup.available(selected.message.contact)
         val markReadButton = actionMode.menu.findItem(
             R.id.mark_read_button
         )

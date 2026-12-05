@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="number_directory_title">Search other directories</string>
+    <string name="number_directory_disclosure">Copies this number. Paste it on the website; results stay there and may require sign-in or payment.</string>
+    <string name="number_directory_copy_open">Copy &amp; open %1$s</string>
+    <string name="number_directory_copy_open_description">Copy this number and open %1$s in your browser</string>
+    <string name="number_directory_unavailable">This directory cannot look up this number.</string>
+    <string name="number_directory_open_failed">Could not copy the number or open the directory.</string>
+    <string name="number_directory_truecaller" translatable="false">Truecaller</string>
+    <string name="number_directory_yellow_pages" translatable="false">Yellow Pages Canada</string>
+    <string name="number_directory_canada411" translatable="false">Canada411</string>
+    <string name="number_directory_whitepages" translatable="false">Whitepages</string>
+</resources>

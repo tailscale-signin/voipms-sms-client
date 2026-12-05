@@ -7,7 +7,9 @@
 * Send VoIP.ms SMS over Wi-Fi and queue messages through a loss of connectivity. Link a Matrix account for encrypted direct or group chat, attachments, typing indicators and receipts. Use Nearby to exchange messages over Wi-Fi Direct after confirming both devices.
 * Open a draft in the phone’s carrier messaging app when you want to use your mobile line. That app handles RCS availability.
 * Review suspicious messages using on-device English, French and Portuguese detection. Open Other to see why a conversation was flagged and correct its placement.
-* Check an unknown sender with multiple caller ID sources in one card. See attributed names, conflicting listings, Canadian exchange assignments, carriers and reputation reports. Connect additional lookup accounts for the session.
+* Open contact and number info from a portrait. Save a contact name, see recent attributed lookup results and search regional directory websites from the same card. Lookups also work for saved contacts; online names only become app contacts when you choose to save them.
+* Check a sender with multiple caller ID sources. See conflicting listings, Canadian exchange assignments, carriers and reputation reports. Connect additional lookup accounts for the session. Identical simultaneous requests share one lookup; unsupported coverage and provider rejection have distinct results.
+* Recognize explicit recent-spam reports from IPQualityScore without treating a VoIP line or a fraud score as proof of spam. Open Truecaller, Yellow Pages Canada, Canada411 or Whitepages with a sensitive copy of the selected number for manual search.
 
 * Home shows missed calls and voicemail by receipt time. Listen from Home or the matching conversation with play, pause and stop.
 * Messages and Other use refreshed layouts, buttons and icons. At the top of Messages, a deliberate long pull opens the device-protected private inbox. Repeat to return.

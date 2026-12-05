@@ -43,11 +43,10 @@ class WikidataDirectoryTest {
         assertNull(WikidataDirectory.parse(result(item.replace("Art Gallery of Ontario", " "))))
     }
 
-    @Test fun localContactsAndShortCodesDoNotOfferOnlineLookups() {
+    @Test fun completeNumbersAllowLookupsWithoutReplacingSavedContactLabels() {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        assertFalse(OnlineNumberLookup.available("4165550199", "Saved name"))
-        assertTrue(OnlineNumberLookup.available("4165550199", null))
-        assertFalse(OnlineNumberLookup.available("911", null))
+        assertTrue(OnlineNumberLookup.available("4165550199"))
+        assertFalse(OnlineNumberLookup.available("911"))
         assertNull(OnlineNumberLookup.label(app, "4165550199", "Saved name"))
         assertNull(OnlineNumberLookup.label(app, "4165550199", null))
     }
