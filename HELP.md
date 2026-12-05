@@ -25,7 +25,7 @@ You can hide messages from the conversations view, block the retrieval of messag
 
 ## Save a name for a number
 
-Tap the portrait or number in Messages, an incoming message portrait, the top of a conversation, or a number in Home’s call history to open **Contact and number info**. Enter a name and tap **Save name**. The same card shows the numbering area, recent online results and directory actions. To rename a contact, open the card again. In the new-message picker, tap a number to name it or tap the rest of its row to write a message. Saved app contacts appear there even when Android Contacts permission is off. The encrypted portable backup includes saved app contacts by default.
+Tap the portrait or number in Messages, an incoming message portrait, the top of a conversation, or a number in Home’s call history to open **Contact and number info**. Enter a name and tap **Save name**. The card stays open so you can read the numbering area, recent online results and directory actions; tap **Close** to return. To rename a contact, open the card again. In the new-message picker, tap a number to name it or tap the rest of its row to write a message. Saved app contacts appear there even when Android Contacts permission is off. The encrypted portable backup includes saved app contacts by default.
 
 ## Encrypted chat and Nearby
 

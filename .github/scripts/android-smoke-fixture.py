@@ -525,6 +525,9 @@ def verify_contacts(adb, element):
     element("resource-id", PACKAGE + ":id/local_contact_name_input", tap=True)
     adb("shell", "input", "text", "Studio%sFixture")
     tap_contact_dialog_button(adb, element, "android:id/button1", alias)
+    # Saving keeps the combined contact/number card available for lookup.
+    element("text", "Contact and number info")
+    tap_contact_dialog_button(adb, element, "android:id/button2", alias)
     element("resource-id", PACKAGE + ":id/contact", expected_text=alias)
     sealed = base64.b64decode(adb("shell", "run-as", PACKAGE, "base64", "no_backup/local_contacts.v1"))
     if alias.encode() in sealed or CONTACT.encode() in sealed or len(sealed) < 32:
