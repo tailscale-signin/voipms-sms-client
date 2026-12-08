@@ -21,7 +21,7 @@ Call alerts arrive when the app retrieves the provider’s records. Enable notif
 | A message between nearby phones without internet | Nearby open on both devices, Wi-Fi Direct support, and matching pairing codes confirmed on both screens. |
 | An RCS message from your mobile line | Open the draft in your carrier messaging app. That app determines RCS availability for the line and recipient. |
 
-Tap a number in the inbox, a conversation header or Home to save a contact name. The app keeps its encrypted address book on this device. Saved names appear in its new-message picker and can travel with your passphrase-protected portable backup. **Other** explains junk classifications and lets you move a conversation back to Messages.
+Tap a portrait or number in the inbox, a message portrait, a conversation header or Home to open contact and number info. Save a name, read recent lookup results, or search a directory from the same card. The app keeps its encrypted address book on this device. Saved names appear in its new-message picker and can travel with your passphrase-protected portable backup. **Other** explains junk classifications and lets you move a conversation back to Messages.
 
 ## Receiving messages
 
@@ -37,7 +37,7 @@ Both full builds support direct listening with your VoIP.ms account. Android may
 
 ## Unknown numbers and appearance
 
-Open an unknown sender’s conversation and choose **Look up number online**. Wikidata searches public organization listings. ShadyCall provides US complaint and community reports. Truecaller opens an optional browser search. You choose which service receives the number. A blue number and a source label distinguish online information from a saved contact.
+Tap a sender portrait and choose **Check online details**, or use **Look up number online**. Wikidata searches public organization listings. ShadyCall provides US complaint and community reports. Additional providers use your own authorized account. Truecaller, Canadian Yellow Pages/Canada411 and US Whitepages offer optional browser searches. You choose which service receives the number. A blue number and a source label distinguish online information from a saved contact.
 
 Proxima Nova is bundled and active on first launch. To use a different font, open **Settings → Appearance → Chat font** and choose a local TTF or OTF file. You can restore Proxima Nova from the same menu.
 

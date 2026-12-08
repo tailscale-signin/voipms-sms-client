@@ -43,6 +43,8 @@
     <string name="cid_empty">No matching information</string>
     <string name="cid_access">Check account access or credit</string>
     <string name="cid_limited">Provider rate limit reached</string>
+    <string name="cid_unsupported">This source does not cover this number</string>
+    <string name="cid_rejected">Provider rejected this lookup; check number, coverage and account access</string>
     <string name="cid_unavailable">Provider unavailable or response could not be verified</string>
     <string name="cid_conflict">Sources list different names</string>
     <string name="cid_subtitle">%1$s · %2$s · %3$s</string>

@@ -1,13 +1,10 @@
 package net.kourlas.voipms_sms.lookup
 
 import android.content.ActivityNotFoundException
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Typeface
-import android.os.PersistableBundle
 import android.text.SpannableString
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -29,7 +26,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import net.kourlas.voipms_sms.R
 import net.kourlas.voipms_sms.preferences.currentDirectoryAccountGeneration
-import net.kourlas.voipms_sms.utils.getContactName
 import net.kourlas.voipms_sms.utils.getFormattedPhoneNumber
 import java.text.DateFormat
 import java.util.Date
@@ -45,6 +41,7 @@ internal object OnlineNumberLookup {
         var engine = CallerIdEngine()
         val accounts = mutableMapOf<LookupAccount, LookupCredentials>()
         val jobs = mutableMapOf<String, Job>()
+        val pending = mutableMapOf<String, Set<CallerSource>>()
         val online = mutableSetOf<String>()
         val dialogs = mutableSetOf<AlertDialog>()
         val selected = mutableMapOf<CallerSource, Boolean>()
@@ -63,6 +60,7 @@ internal object OnlineNumberLookup {
         fun resetResults() {
             jobs.values.toList().forEach { it.cancel() }
             jobs.clear()
+            pending.clear()
             online.clear()
             dialogs.toList().forEach { it.dismiss() }
             cards.clear()
@@ -90,7 +88,28 @@ internal object OnlineNumberLookup {
         return Session(generation).also { active = it; revision.value++ }
     }
 
-    fun available(raw: String, localName: String?) = localName == null && WikidataDirectory.number(raw) != null
+    fun available(raw: String) = WikidataDirectory.number(raw) != null
+
+    /** Opening a contact card only reads this session's results; it never starts a request. */
+    fun details(activity: AppCompatActivity, raw: String): CharSequence {
+        val number = WikidataDirectory.number(raw) ?: return activity.getString(R.string.contact_details_short_number)
+        val state = session(activity)
+        val rows = state.recent(number)
+        val pending = state.pending[number].orEmpty()
+        return if (rows.isEmpty() && pending.isEmpty()) activity.getString(R.string.contact_details_not_checked)
+            else cardDetails(activity, rows, pending)
+    }
+
+    fun suggestedName(context: Context, raw: String): String? {
+        val number = WikidataDirectory.number(raw) ?: return null
+        val summary = summarizeCaller(session(context).recent(number))
+        return summary.fact?.takeIf { !summary.conflictingNames && it.kind == FactKind.NAME }?.value
+    }
+
+    fun check(activity: AppCompatActivity, raw: String) {
+        val number = WikidataDirectory.number(raw) ?: return
+        choose(activity, number, session(activity))
+    }
 
     fun label(context: Context, raw: String, localName: String?): Label? {
         if (localName != null) return null
@@ -102,6 +121,13 @@ internal object OnlineNumberLookup {
         val fact = summary.fact ?: return null
         val sources = summary.sources.joinToString(", ") { it.attribution }
         return Label.Match(context.getString(R.string.cid_subtitle, context.getString(fact.kind.title), fact.value, sources))
+    }
+
+    fun reportedBy(context: Context, raw: String): String? {
+        val number = WikidataDirectory.number(raw) ?: return null
+        return session(context).recent(number).firstOrNull { result ->
+            result.status == LookupStatus.FOUND && result.facts.any { it.kind == FactKind.REPORTS }
+        }?.source?.attribution
     }
 
     fun blueNumber(context: Context, raw: String, toolbar: Boolean = false): SpannableString {
@@ -118,7 +144,6 @@ internal object OnlineNumberLookup {
 
     fun offer(activity: AppCompatActivity, raw: String) {
         val number = WikidataDirectory.number(raw) ?: return
-        if (getContactName(activity, raw) != null) return
         val state = session(activity)
         val region = CallerSource.region(number)
         val choices = mutableListOf<Pair<Int, () -> Unit>>()
@@ -160,8 +185,15 @@ internal object OnlineNumberLookup {
                 }
             }
         }
-        shortcut(R.string.lookup_truecaller, R.string.lookup_truecaller_consent, R.string.lookup_copy_open) {
-            openTruecaller(activity, number)
+        for (directory in ExternalNumberDirectory.available(number)) {
+            choices += directory.title to {
+                AlertDialog.Builder(activity).setTitle(directory.title)
+                    .setMessage(activity.getString(R.string.number_directory_disclosure))
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(R.string.lookup_copy_open) { _, _ ->
+                        if (eligible(activity, number, state)) ExternalNumberDirectory.open(activity, number, directory)
+                    }.show()
+            }
         }
         AlertDialog.Builder(activity).setTitle(activity.getString(R.string.lookup_number_title, getFormattedPhoneNumber(raw)))
             .setItems(choices.map { activity.getString(it.first) }.toTypedArray()) { _, index ->
@@ -170,7 +202,7 @@ internal object OnlineNumberLookup {
     }
 
     private fun eligible(activity: AppCompatActivity, number: String, state: Session) =
-        !activity.isFinishing && !activity.isDestroyed && session(activity) === state && getContactName(activity, number) == null
+        !activity.isFinishing && !activity.isDestroyed && session(activity) === state && available(number)
 
     private fun accounts(activity: AppCompatActivity, number: String, state: Session) {
         manageLookupAccounts(activity, state.accounts.keys.toSet()) { account, credential ->
@@ -242,6 +274,7 @@ internal object OnlineNumberLookup {
                     return@result
                 }
                 pending.remove(result.source)
+                state.pending[number] = pending.toSet()
                 val merged = (state.recent(number).filter { it.source != result.source } + result)
                     .sortedBy { it.source.ordinal }
                 state.cards[number] = merged
@@ -251,11 +284,13 @@ internal object OnlineNumberLookup {
         }
         card = showCard(activity, state, number, state.recent(number), pending) { job.cancel() }
         state.jobs[number] = job
+        state.pending[number] = pending.toSet()
         if (sources.any { it != CallerSource.DEVICE }) state.online += number
         revision.value++
         job.invokeOnCompletion {
             if (state.jobs[number] === job) {
                 state.jobs.remove(number)
+                state.pending.remove(number)
                 state.online.remove(number)
             }
             revision.value++
@@ -277,7 +312,7 @@ internal object OnlineNumberLookup {
         } else if (pending.isEmpty() && rows.none { row -> row.facts.any { it.kind == FactKind.NAME } }) {
             details.append(activity.getString(R.string.cid_no_names)).append("\n\n")
         }
-        val times = DateFormat.getTimeInstance(DateFormat.SHORT)
+        val times = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
         for (row in rows) {
             heading(activity.getString(row.source.title))
             details.append(" · ").append(times.format(Date(row.time)))
@@ -321,19 +356,4 @@ internal object OnlineNumberLookup {
             }
     }
 
-    private fun openTruecaller(activity: AppCompatActivity, number: String) {
-        // The official public search form accepts a pasted number. No private API or login token is used.
-        val page = "https://www.truecaller.com/reverse-phone-number-lookup".toUri()
-        val intent = Intent(Intent.ACTION_VIEW, page)
-        try {
-            val clip = ClipData.newPlainText(activity.getString(R.string.conversation_contact_clipboard_description), number)
-            clip.description.extras = PersistableBundle().apply {
-                putBoolean("android.content.extra.IS_SENSITIVE", true)
-            }
-            activity.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
-            activity.startActivity(intent)
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(activity, R.string.lookup_no_browser, Toast.LENGTH_LONG).show()
-        }
-    }
 }
